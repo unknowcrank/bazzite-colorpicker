@@ -150,29 +150,29 @@ fn parse_args() -> Result<CliOptions, String> {
 
 fn print_help() {
     println!(
-        "bazzite-colorpicker {} — Schneller Wayland-Farbwähler für Bazzite / KDE Plasma
+        "bazzite-colorpicker {} — Fast native Wayland color picker for Bazzite / KDE Plasma
 
-VERWENDUNG:
-    bazzite-colorpicker [OPTIONEN]
+USAGE:
+    bazzite-colorpicker [OPTIONS]
 
-OPTIONEN:
-    -l, --lower       Hex-Code in Kleinbuchstaben ausgeben (#rrggbb)
-    -n, --no-hash     Führendes '#' weglassen (RRGGBB)
-        --rgb         Als CSS rgb(r, g, b) formatieren
-        --hsl         Als CSS hsl(h, s%, l%) formatieren
-    -q, --no-notify   Keine Desktop-Benachrichtigung anzeigen
-        --no-preview  Direkten KWin-Modus ohne Lupe/Hex-Vorschau nutzen
-        --portal      XDG-Desktop-Portal statt Overlay/KWin erzwingen
-    -s, --settings    Einstellungsmenü öffnen
-        --self-test   Nicht-interaktiven D-Bus- und Clipboard-Systemcheck ausführen
-    -h, --help        Diese Hilfe anzeigen
-    -V, --version     Version anzeigen
+OPTIONS:
+    -l, --lower       Output lowercase hex (#rrggbb)
+    -n, --no-hash     Omit leading '#' (RRGGBB)
+        --rgb         Output CSS rgb(r, g, b)
+        --hsl         Output CSS hsl(h, s%, l%)
+    -q, --no-notify   Disable desktop notification
+        --no-preview  Use direct KWin picker without cursor preview HUD
+        --portal      Force XDG Desktop Portal backend
+    -s, --settings    Open the settings & color history window
+        --self-test   Run a non-interactive D-Bus & clipboard health check
+    -h, --help        Show this help message
+    -V, --version     Show version
 
-STEUERUNG BEIM AUSWÄHLEN:
-    Linksklick / Enter  Farbe aufnehmen und in Zwischenablage speichern
-    Pfeiltasten         1px-Feinjustierung des Cursors
-    S / F1              Einstellungsmenü öffnen
-    Rechtsklick / Esc   Abbrechen (Zwischenablage bleibt unverändert)",
+CONTROLS WHILE PICKING:
+    Left click / Enter  Pick color and copy to clipboard
+    Arrow keys          Nudge cursor by 1 px
+    S / F1              Open settings window
+    Right click / Esc   Cancel without modifying clipboard",
         env!("CARGO_PKG_VERSION")
     );
 }
@@ -592,7 +592,7 @@ fn copy_to_clipboard(bus: &Bus, text: &str) -> Result<(), String> {
 fn send_notification(bus: &Bus, color: Color, formatted: &str) -> Result<(), BusError> {
     let swatch = generate_swatch_rgb(color, SWATCH_SIZE);
     let body = format!(
-        "In die Zwischenablage kopiert · RGB({}, {}, {})",
+        "Copied to clipboard · RGB({}, {}, {})",
         color.r, color.g, color.b
     );
 
@@ -603,7 +603,7 @@ fn send_notification(bus: &Bus, color: Color, formatted: &str) -> Result<(), Bus
         "Notify",
     )?;
 
-    msg.append_string("Farbwähler")?;
+    msg.append_string("Color Picker")?;
     msg.append_u32(0)?;
     msg.append_string("")?;
     msg.append_string(formatted)?;

@@ -1,53 +1,95 @@
 # bazzite-colorpicker
 
-Ein extrem schlanker, nativer Wayland-Farbwähler für **Bazzite (KDE Plasma 6)** in reinem Rust mit direkter `libsystemd.so.0` (`sd-bus`) Anbindung und **null externen Crate-Abhängigkeiten**.
+A fast, lightweight, native Wayland color picker built for **Bazzite (KDE Plasma 6)**.  
+Press a global shortcut, hover over any pixel with a sleek dark-mode preview card next to your cursor, left-click, and the color code is instantly in your clipboard.
 
-## Architektur & Performance
+## Features
 
-- **Live-Cursor-Vorschau (`overlay.py`):** Zeigt beim Auswählen über `zwlr_layer_shell_v1` direkt neben dem Cursor eine **Pixel-Lupe**, ein **Live-Farbfeld**, den **Hex-Code** (`#RRGGBB`) sowie optional `RGB` und WCAG-Kontrast.
-- **Einstellungsmenü & Farb-Historie (`settings.py`):** Anpassbares Format (`#RRGGBB`, `#rrggbb`, `rgb`, `hsl`), Lupen-Raster & Zoom, WCAG-Kontrast-Badge, Shortcut-Konfiguration und klickbare Liste der zuletzt aufgenommenen Farben.
-- **Zero-Idle-Overhead:** Kein dauerhafter Hintergrund-Daemon. Der Start erfolgt direkt on-demand über KDE `kglobalaccel` (`Alt+^`).
-- **KWin Compositor & XDG Portal Fallback:** Mit `--no-preview` (oder falls kein Overlay möglich ist) greift direkt `org.kde.KWin /ColorPicker` bzw. `org.freedesktop.portal.Screenshot.PickColor`.
-- **Wayland Clipboard:** Schreibt den exakten Farbcode ohne abschließenden Zeilenumbruch via `wl-copy` in die Wayland-Zwischenablage (mit `org.kde.klipper` D-Bus Fallback).
-- **Desktop-Benachrichtigung:** Sendet eine flüchtige KDE-Benachrichtigung inklusive 64×64-Farbfeld (`image-data` mit kontrastierendem 2px-Rahmen).
-- **Immutable-OS-tauglich:** Kompiliert ohne `-devel`-Pakete gegen `/usr/lib64/libsystemd.so.0` und installiert ausschließlich ins Benutzerverzeichnis (`~/.local/bin` & `~/.local/share/applications`), vollständig kompatibel mit `rpm-ostree` / Bazzite-Updates.
+- **Zero idle overhead:** No background daemon running; launches on demand via KDE global shortcuts.
+- **Sleek dark-mode cursor HUD:** Shows a live color swatch (or optional pixel loupe) and hex code right next to your cursor without flashing a fullscreen window.
+- **Single-instance safe:** Pressing the shortcut again while already picking won't open duplicate windows.
+- **Settings & color history (`S`):** Customize output format (`#RRGGBB`, `#rrggbb`, `rgb()`, `hsl()`), optional pixel loupe (`5×5`–`13×13`), WCAG contrast hint, shortcut, and click-to-copy recent colors.
+- **Immutable-OS friendly:** Zero external Rust crates; links directly against `libsystemd.so.0` and installs cleanly into `~/.local` (survives `rpm-ostree` / Bazzite system updates).
+
+---
 
 ## Installation
 
+### 1. Requirements
+Bazzite (KDE Plasma 6) already includes almost everything needed (`libsystemd`, `spectacle`, `wl-copy`, GTK3 + `gtk-layer-shell`).  
+If you don't have Rust installed yet, install it once:
+
 ```bash
+brew install rust
+```
+
+### 2. Clone & Install
+
+```bash
+git clone https://github.com/unknowcrank/bazzite-colorpicker.git
+cd bazzite-colorpicker
 ./install.sh
 ```
 
-Standard-Tastenkombination: **`Alt + ^`**
+This builds the release binary, installs it to `~/.local/bin/bazzite-colorpicker`, and registers the global shortcut **`Alt + ^`**.
 
-Steuerung während der Farbauswahl:
-- **Linksklick** oder **Enter**: Pixel-Farbe aufnehmen → `#RRGGBB` in Zwischenablage speichern.
-- **Pfeiltasten**: 1px-Feinjustierung des Cursors.
-- **S** oder **F1**: Einstellungsmenü öffnen.
-- **Rechtsklick** oder **Esc**: Abbrechen (Zwischenablage bleibt unverändert).
+---
 
-### Shortcut anpassen
+## Usage
 
-KDE **Systemeinstellungen → Tastatur → Kurzbefehle → Farbwähler** (oder `bazzite-colorpicker.desktop`). Dort lassen sich auch die Aktionen für `#rrggbb` (Kleinbuchstaben) und `rgb(r, g, b)` direkt auf eigene Shortcuts legen.
+1. Press **`Alt + ^`** anywhere on your desktop.
+2. Move your cursor over any pixel — a compact preview card appears next to it.
+3. **Left-click** (or press `Enter` / `Space`) to copy the color code to your clipboard.
 
-## CLI-Optionen
+### Controls While Picking
+
+| Action | Control |
+| :--- | :--- |
+| Pick & copy color | **Left-click** / `Enter` / `Space` |
+| 1-pixel precision nudge | **Arrow keys** (`↑` `↓` `←` `→`) |
+| Open settings & history | **`S`** or **`F1`** |
+| Cancel | **Right-click** or **`Esc`** |
+
+---
+
+## Settings & Customization
+
+Open the settings window anytime by pressing **`S`** while picking, running `bazzite-colorpicker --settings`, or launching **Color Picker → Settings & Color History** from your KDE app menu.
+
+All preferences are saved automatically in `~/.config/bazzite-colorpicker/config.ini`:
+- **Format:** `#RRGGBB`, `#rrggbb`, `RRGGBB`, `rrggbb`, `rgb(r, g, b)`, or `hsl(h, s%, l%)`
+- **Preview style:** Solid color swatch (default) or zoomed pixel loupe (`5×5`, `7×7`, `9×9`, `11×11`, `13×13`)
+- **Extras:** Optional color name, RGB line, or WCAG contrast recommendation
+- **Shortcut:** Click to record a new key combination or open KDE System Settings
+- **Recent colors:** Click any of the last 10 picked colors to copy it again
+
+---
+
+## CLI Options
 
 ```text
-bazzite-colorpicker [OPTIONEN]
-  -l, --lower       Hex-Code in Kleinbuchstaben (#rrggbb)
-  -n, --no-hash     Führendes '#' weglassen (RRGGBB)
-      --rgb         Als CSS rgb(r, g, b) formatieren
-  -q, --no-notify   Keine Desktop-Benachrichtigung anzeigen
-      --no-preview  Direkten KWin-Modus ohne Lupe/Hex-Vorschau nutzen
-      --portal      XDG-Desktop-Portal statt Overlay/KWin erzwingen
-  -s, --settings    Einstellungsmenü öffnen
-      --self-test   Nicht-interaktiven D-Bus- und Clipboard-Systemcheck ausführen
-  -h, --help        Hilfe anzeigen
-  -V, --version     Version anzeigen
+bazzite-colorpicker [OPTIONS]
+  -l, --lower       Output lowercase hex (#rrggbb)
+  -n, --no-hash     Omit leading '#' (RRGGBB)
+      --rgb         Output CSS rgb(r, g, b)
+      --hsl         Output CSS hsl(h, s%, l%)
+  -q, --no-notify   Disable desktop notification
+      --no-preview  Use direct KWin picker without cursor preview HUD
+      --portal      Force XDG Desktop Portal backend
+  -s, --settings    Open the settings & color history window
+      --self-test   Run a non-interactive D-Bus & clipboard health check
+  -h, --help        Show help
+  -V, --version     Show version
 ```
 
-## Deinstallation
+---
+
+## Uninstall
 
 ```bash
 ./uninstall.sh
 ```
+
+## License
+
+[MIT](LICENSE)

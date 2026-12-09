@@ -16,56 +16,64 @@ if [[ "${1:-}" == "--skip-build" ]]; then
 fi
 
 if [[ "${SKIP_BUILD}" -eq 0 ]]; then
-    echo "-> Kompiliere Release-Binary..."
+    if ! command -v cargo >/dev/null 2>&1; then
+        echo "Error: Rust (cargo) is required to build from source." >&2
+        echo "Install it on Bazzite with: brew install rust" >&2
+        echo "Or via rustup: https://rustup.rs" >&2
+        exit 1
+    fi
+    echo "-> Building release binary..."
     cargo build --release --manifest-path "${SCRIPT_DIR}/Cargo.toml"
 fi
 
 RELEASE_BIN="${SCRIPT_DIR}/target/release/bazzite-colorpicker"
 if [[ ! -x "${RELEASE_BIN}" ]]; then
-    echo "Fehler: Release-Binary nicht gefunden unter ${RELEASE_BIN}" >&2
+    echo "Error: Release binary not found at ${RELEASE_BIN}" >&2
     exit 1
 fi
 
+if ! command -v wl-copy >/dev/null 2>&1; then
+    echo "Note: 'wl-copy' (wl-clipboard) not found; KDE Klipper D-Bus fallback will be used."
+fi
+
 install -Dm755 "${RELEASE_BIN}" "${BIN_PATH}"
-echo "-> Binary installiert: ${BIN_PATH}"
+echo "-> Installed binary: ${BIN_PATH}"
 
+install -Dm644 "${SCRIPT_DIR}/common.py" "${SHARE_DIR}/common.py"
 install -Dm644 "${SCRIPT_DIR}/overlay.py" "${SHARE_DIR}/overlay.py"
-echo "-> Vorschau-Overlay installiert: ${SHARE_DIR}/overlay.py"
-
 install -Dm644 "${SCRIPT_DIR}/settings.py" "${SHARE_DIR}/settings.py"
-echo "-> Einstellungsmenü installiert: ${SHARE_DIR}/settings.py"
+echo "-> Installed overlay & settings UI: ${SHARE_DIR}"
 
 mkdir -p "${APP_DIR}"
 cat > "${DESKTOP_PATH}" <<EOF
 [Desktop Entry]
 Type=Application
-Name=Farbwähler
-Name[en]=Color Picker
+Name=Color Picker
 GenericName=Wayland Color Picker
-Comment=Farbe per Linksklick vom Bildschirm aufnehmen und als Hex-Code kopieren
+Comment=Pick any color from your screen and copy its hex code to the clipboard
 Exec=${BIN_PATH}
 Icon=color-picker
 Terminal=false
 StartupNotify=false
 Categories=Graphics;Utility;
-Keywords=color;picker;hex;farbwähler;eyedropper;pipette;
+Keywords=color;picker;hex;eyedropper;pipette;
 X-KDE-Shortcuts=${DEFAULT_SHORTCUT}
 Actions=OpenSettings;PickLowercase;PickRgb;
 
 [Desktop Action OpenSettings]
-Name=Einstellungen & Farb-Historie
+Name=Settings & Color History
 Exec=${BIN_PATH} --settings
 
 [Desktop Action PickLowercase]
-Name=Farbe aufnehmen (#rrggbb)
+Name=Pick Color (#rrggbb)
 Exec=${BIN_PATH} --lower
 
 [Desktop Action PickRgb]
-Name=Farbe aufnehmen (rgb)
+Name=Pick Color (rgb)
 Exec=${BIN_PATH} --rgb
 EOF
 chmod 0644 "${DESKTOP_PATH}"
-echo "-> Desktop-Eintrag installiert: ${DESKTOP_PATH}"
+echo "-> Installed desktop entry: ${DESKTOP_PATH}"
 
 if command -v update-desktop-database >/dev/null 2>&1; then
     update-desktop-database "${APP_DIR}" >/dev/null 2>&1 || true
@@ -73,10 +81,10 @@ fi
 
 if command -v kbuildsycoca6 >/dev/null 2>&1; then
     kbuildsycoca6 >/dev/null 2>&1 || true
-    echo "-> KDE Sycoca-Cache aktualisiert"
+    echo "-> Refreshed KDE application cache"
 fi
 
-# Register default shortcut in kglobalshortcutsrc only if not yet configured by the user.
+# Register default shortcut in kglobalshortcutsrc only if not yet customized by the user.
 if command -v kwriteconfig6 >/dev/null 2>&1; then
     CONFIG_FILE="${HOME}/.config/kglobalshortcutsrc"
     EXISTING=""
@@ -87,22 +95,27 @@ if command -v kwriteconfig6 >/dev/null 2>&1; then
         CONFLICT=0
         if [[ -f "${CONFIG_FILE}" ]] && grep -qF "=${DEFAULT_SHORTCUT}" "${CONFIG_FILE}"; then
             CONFLICT=1
-            echo "-> Hinweis: ${DEFAULT_SHORTCUT} ist in ${CONFIG_FILE} bereits vergeben; weise unter Systemeinstellungen -> Kurzbefehle einen freien Kurzbefehl zu."
+            echo "-> Note: ${DEFAULT_SHORTCUT} is already bound in ${CONFIG_FILE}; assign a free shortcut in System Settings -> Shortcuts."
         fi
         if [[ "${CONFLICT}" -eq 0 ]]; then
             kwriteconfig6 --file kglobalshortcutsrc --group services --group "${DESKTOP_NAME}" --key _launch "${DEFAULT_SHORTCUT}"
             if command -v busctl >/dev/null 2>&1; then
                 # 134217822 = 0x0800005E (Qt::ALT | Qt::Key_AsciiCircum)
-                busctl --user call org.kde.kglobalaccel /kglobalaccel org.kde.KGlobalAccel setForeignShortcut asai 4 "${DESKTOP_NAME}" "_launch" "Farbwähler" "Farbwähler" 1 134217822 >/dev/null 2>&1 || true
+                busctl --user call org.kde.kglobalaccel /kglobalaccel org.kde.KGlobalAccel setForeignShortcut asai 4 "${DESKTOP_NAME}" "_launch" "Color Picker" "Color Picker" 1 134217822 >/dev/null 2>&1 || true
             fi
             if command -v kbuildsycoca6 >/dev/null 2>&1; then
                 kbuildsycoca6 >/dev/null 2>&1 || true
             fi
-            echo "-> KDE Global Shortcut registriert: ${DEFAULT_SHORTCUT}"
+            echo "-> Registered KDE global shortcut: ${DEFAULT_SHORTCUT}"
         fi
     else
-        echo "-> Bestehender KDE Global Shortcut beibehalten: ${EXISTING}"
+        echo "-> Kept existing KDE global shortcut: ${EXISTING}"
     fi
 fi
 
-echo "Fertig! Starte den Farbwähler mit ${DEFAULT_SHORTCUT} oder '${BIN_PATH}'."
+if [[ ":${PATH}:" != *":${BIN_DIR}:"* ]]; then
+    echo "-> Tip: Add ~/.local/bin to your PATH to run 'bazzite-colorpicker' from any terminal."
+fi
+
+echo ""
+echo "Done! Press ${DEFAULT_SHORTCUT} anywhere to pick a color (press S while picking for settings)."

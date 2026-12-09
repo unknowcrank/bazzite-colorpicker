@@ -8,6 +8,8 @@ import subprocess
 import sys
 import tempfile
 
+from common import format_color
+
 
 NAMED_COLORS = (
     ("Pure black", (0, 0, 0)),
@@ -81,24 +83,6 @@ def nearest_color_name(r: int, g: int, b: int) -> str:
     return best_name
 
 
-def rgb_to_hsl(r: int, g: int, b: int) -> tuple[int, int, int]:
-    rf, gf, bf = r / 255.0, g / 255.0, b / 255.0
-    mx, mn = max(rf, gf, bf), min(rf, gf, bf)
-    l = (mx + mn) / 2.0
-    if abs(mx - mn) < 1e-9:
-        return 0, 0, round(l * 100)
-    d = mx - mn
-    s = d / (2.0 - mx - mn) if l > 0.5 else d / (mx + mn)
-    if abs(mx - rf) < 1e-9:
-        h = (gf - bf) / d + (6.0 if gf < bf else 0.0)
-    elif abs(mx - gf) < 1e-9:
-        h = (bf - rf) / d + 2.0
-    else:
-        h = (rf - gf) / d + 4.0
-    h /= 6.0
-    return round(h * 360) % 360, round(s * 100), round(l * 100)
-
-
 def wcag_best_contrast(r: int, g: int, b: int) -> str:
     def lin(c: int) -> float:
         s = c / 255.0
@@ -108,23 +92,8 @@ def wcag_best_contrast(r: int, g: int, b: int) -> str:
     c_white = 1.05 / (luma + 0.05)
     c_black = (luma + 0.05) / 0.05
     if c_white >= c_black:
-        return f"Text: Weiß ({c_white:.1f}:1)"
-    return f"Text: Schwarz ({c_black:.1f}:1)"
-
-
-def format_color_label(r: int, g: int, b: int, fmt: str) -> str:
-    if fmt == "hex-lower":
-        return f"#{r:02x}{g:02x}{b:02x}"
-    if fmt == "hex-bare-upper":
-        return f"{r:02X}{g:02X}{b:02X}"
-    if fmt == "hex-bare-lower":
-        return f"{r:02x}{g:02x}{b:02x}"
-    if fmt == "rgb":
-        return f"rgb({r}, {g}, {b})"
-    if fmt == "hsl":
-        h, s, l = rgb_to_hsl(r, g, b)
-        return f"hsl({h}, {s}%, {l}%)"
-    return f"#{r:02X}{g:02X}{b:02X}"
+        return f"Text: White ({c_white:.1f}:1)"
+    return f"Text: Black ({c_black:.1f}:1)"
 
 
 def draw_rounded_rect(ctx, x: float, y: float, w: float, h: float, radius: float) -> None:
@@ -270,7 +239,7 @@ def main() -> int:
         cx = state["cursor_x"]
         cy = state["cursor_y"]
         px, py, r, g, b = sample_pixel(mon_idx, cx, cy)
-        primary_text = format_color_label(r, g, b, args.format)
+        primary_text = format_color(r, g, b, args.format)
 
         sub_lines: list[tuple[str, tuple[float, float, float, float]]] = []
         if args.show_name:
